@@ -133,9 +133,9 @@ pngquant --force --output out.png in.png
 
 ## Controls & notes
 
+- **Select + Triangle** – settings menu (Select alone is the Game Boy Select button).
 - **Triangle** – cycle the colour palette (persisted).
 - **Square** – cycle scaling mode (Aspect Fit → Stretch → Pixel Perfect).
-- **L3 (left-stick click)** – settings menu.
 - Saves are written to `ux0:data/` (`.sav`, `.rtc`, savestates) on exit and when
   the app is sent to the background, so pressing **Home** before closing protects
   your progress.
