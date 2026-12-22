@@ -1,0 +1,22 @@
+__pycache__/
+*.pyc
+*.pyo
+
+# build / generated output (contains ROM-derived data - never commit)
+build/
+build-*/
+output/
+vita_out/
+*.vpk
+*.self
+*.velf
+*.elf
+*.sav
+*.rtc
+*.state*
+*.tmp-v1
+
+# ROMs
+roms/
+*.gb
+*.gbc

@@ -1,0 +1,253 @@
+diff --git a/runtime/src/platform_sdl.cpp b/runtime/src/platform_sdl.cpp
+index 9e4eeb7..2cdfd54 100644
+--- a/runtime/src/platform_sdl.cpp
++++ b/runtime/src/platform_sdl.cpp
+@@ -114,7 +114,9 @@ typedef enum GBInputAction {
+     GB_INPUT_ACTION_TOGGLE_MUTE = 15,
+     GB_INPUT_ACTION_TOGGLE_MENU = 16,
+     GB_INPUT_ACTION_TOGGLE_PORT_UI = 17,
+-    GB_INPUT_ACTION_COUNT = 18,
++    GB_INPUT_ACTION_TOGGLE_STRETCH = 18,
++    GB_INPUT_ACTION_CYCLE_PALETTE = 19,
++    GB_INPUT_ACTION_COUNT = 20,
+ } GBInputAction;
+ typedef enum GBInputBindingKind {
+     GB_INPUT_BINDING_NONE = 0,
+@@ -132,8 +134,9 @@ typedef struct GBInputBinding {
+     GBInputBindingKind kind;
+     int16_t code;
+ } GBInputBinding;
+-static GBRenderScalingMode g_render_scaling_mode = GB_RENDER_SCALING_PIXEL_PERFECT;
++static GBRenderScalingMode g_render_scaling_mode = GB_RENDER_SCALING_ASPECT_FIT;
+ static GBRenderFilterMode g_render_filter_mode = GB_RENDER_FILTER_NEAREST;
++static void update_game_viewport(void);
+ static SDL_GameControllerType g_controller_type = SDL_CONTROLLER_TYPE_UNKNOWN;
+ static GBControllerLabelProfile g_controller_label_profile = GB_CONTROLLER_LABEL_GENERIC;
+ static std::string g_controller_name;
+@@ -310,7 +313,7 @@ static bool env_flag_enabled(const char* name) {
+ }
+ 
+ static bool platform_default_fullscreen(void) {
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(__vita__)
+     return true;
+ #else
+     return false;
+@@ -318,7 +321,7 @@ static bool platform_default_fullscreen(void) {
+ }
+ 
+ static bool platform_uses_app_storage_for_relative_paths(void) {
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(__vita__)
+     return true;
+ #else
+     return false;
+@@ -328,6 +331,8 @@ static bool platform_uses_app_storage_for_relative_paths(void) {
+ static const char* overlay_menu_hint_text(void) {
+ #if defined(__ANDROID__)
+     return "Press Back, L3, or R3 for Menu";
++#elif defined(__vita__)
++    return "Press L3 for Menu";
+ #else
+     return "Press ESC for Menu";
+ #endif
+@@ -339,7 +344,7 @@ static float settings_ui_scale_for_size(const ImVec2& display_size) {
+         return 1.0f;
+     }
+ 
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(__vita__)
+     float scale = min_dimension / 520.0f;
+     if (scale < 1.0f) scale = 1.0f;
+     if (scale > 1.65f) scale = 1.65f;
+@@ -355,6 +360,8 @@ static float settings_ui_scale_for_size(const ImVec2& display_size) {
+ static const char* controller_menu_hint_text(void) {
+ #if defined(__ANDROID__)
+     return "Guide, L3, or R3: Settings Menu";
++#elif defined(__vita__)
++    return "L3: Settings Menu";
+ #else
+     return "Guide / Home: Settings Menu";
+ #endif
+@@ -839,6 +846,8 @@ static const char* input_action_config_name(GBInputAction action) {
+         case GB_INPUT_ACTION_TOGGLE_MUTE: return "toggle_mute";
+         case GB_INPUT_ACTION_TOGGLE_MENU: return "toggle_menu";
+         case GB_INPUT_ACTION_TOGGLE_PORT_UI: return "toggle_port_ui";
++        case GB_INPUT_ACTION_TOGGLE_STRETCH: return "toggle_stretch";
++        case GB_INPUT_ACTION_CYCLE_PALETTE: return "cycle_palette";
+         case GB_INPUT_ACTION_COUNT:
+         default:
+             return "unknown";
+@@ -943,6 +952,8 @@ static void set_default_input_bindings(void) {
+     g_keyboard_bindings[GB_INPUT_ACTION_TOGGLE_MUTE][0] = make_binding(GB_INPUT_BINDING_KEY, SDL_SCANCODE_M);
+     g_keyboard_bindings[GB_INPUT_ACTION_TOGGLE_MENU][0] = make_binding(GB_INPUT_BINDING_KEY, SDL_SCANCODE_F10);
+     g_keyboard_bindings[GB_INPUT_ACTION_TOGGLE_PORT_UI][0] = make_binding(GB_INPUT_BINDING_KEY, SDL_SCANCODE_F2);
++    g_keyboard_bindings[GB_INPUT_ACTION_TOGGLE_STRETCH][0] = make_binding(GB_INPUT_BINDING_KEY, SDL_SCANCODE_F11);
++    g_keyboard_bindings[GB_INPUT_ACTION_CYCLE_PALETTE][0] = make_binding(GB_INPUT_BINDING_KEY, SDL_SCANCODE_P);
+ 
+     g_controller_bindings[GB_INPUT_ACTION_UP][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_BUTTON, SDL_CONTROLLER_BUTTON_DPAD_UP);
+     g_controller_bindings[GB_INPUT_ACTION_UP][1] = make_binding(GB_INPUT_BINDING_CONTROLLER_AXIS_NEGATIVE, SDL_CONTROLLER_AXIS_LEFTY);
+@@ -960,8 +971,10 @@ static void set_default_input_bindings(void) {
+     g_controller_bindings[GB_INPUT_ACTION_START][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_BUTTON, SDL_CONTROLLER_BUTTON_START);
+     g_controller_bindings[GB_INPUT_ACTION_FAST_FORWARD][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_AXIS_POSITIVE, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
+     g_controller_bindings[GB_INPUT_ACTION_TOGGLE_MAX_SPEED][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_AXIS_POSITIVE, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+-    g_controller_bindings[GB_INPUT_ACTION_SAVE_STATE][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_BUTTON, SDL_CONTROLLER_BUTTON_X);
+-    g_controller_bindings[GB_INPUT_ACTION_LOAD_STATE][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_BUTTON, SDL_CONTROLLER_BUTTON_Y);
++    g_controller_bindings[GB_INPUT_ACTION_SAVE_STATE][0] = make_binding(GB_INPUT_BINDING_NONE, 0);
++    g_controller_bindings[GB_INPUT_ACTION_TOGGLE_STRETCH][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_BUTTON, SDL_CONTROLLER_BUTTON_X);
++    g_controller_bindings[GB_INPUT_ACTION_LOAD_STATE][0] = make_binding(GB_INPUT_BINDING_NONE, 0);
++    g_controller_bindings[GB_INPUT_ACTION_CYCLE_PALETTE][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_BUTTON, SDL_CONTROLLER_BUTTON_Y);
+     g_controller_bindings[GB_INPUT_ACTION_TOGGLE_MENU][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_BUTTON, SDL_CONTROLLER_BUTTON_LEFTSTICK);
+     g_controller_bindings[GB_INPUT_ACTION_TOGGLE_PORT_UI][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_BUTTON, SDL_CONTROLLER_BUTTON_RIGHTSTICK);
+ 
+@@ -969,6 +982,9 @@ static void set_default_input_bindings(void) {
+ }
+ 
+ static std::string runtime_preferences_path(void) {
++#if defined(__vita__)
++    return std::string("ux0:data/runtime_prefs.ini");
++#endif
+     const std::string pref_dir = make_pref_storage_dir("runtime");
+     if (!pref_dir.empty()) {
+         fs::path resolved = fs::path(pref_dir) / "runtime_prefs.ini";
+@@ -985,6 +1001,8 @@ static void load_runtime_preferences(void) {
+     g_savestate_status.clear();
+     g_max_speed_mode = false;
+     bool saw_controller_port_ui_binding = false;
++    bool saw_controller_toggle_stretch_binding = false;
++    bool saw_controller_cycle_palette_binding = false;
+ 
+     const std::string path = runtime_preferences_path();
+     if (!path.empty()) {
+@@ -1043,6 +1061,13 @@ static void load_runtime_preferences(void) {
+                     }
+                     continue;
+                 }
++                if (strcmp(key, "palette.index") == 0) {
++                    long parsed = strtol(value, NULL, 10);
++                    if (parsed >= 0 && parsed < (long)(sizeof(g_palettes) / sizeof(g_palettes[0]))) {
++                        g_palette_idx = (int)parsed;
++                    }
++                    continue;
++                }
+ 
+                 bool is_keyboard = strncmp(key, "keyboard.", 9) == 0;
+                 bool is_controller = strncmp(key, "controller.", 11) == 0;
+@@ -1109,6 +1134,12 @@ static void load_runtime_preferences(void) {
+                     if (action == GB_INPUT_ACTION_TOGGLE_PORT_UI) {
+                         saw_controller_port_ui_binding = true;
+                     }
++                    if (action == GB_INPUT_ACTION_TOGGLE_STRETCH) {
++                        saw_controller_toggle_stretch_binding = true;
++                    }
++                    if (action == GB_INPUT_ACTION_CYCLE_PALETTE) {
++                        saw_controller_cycle_palette_binding = true;
++                    }
+                 }
+             }
+             fclose(file);
+@@ -1131,6 +1162,32 @@ static void load_runtime_preferences(void) {
+         g_controller_bindings[GB_INPUT_ACTION_TOGGLE_MENU][1] =
+             make_binding(GB_INPUT_BINDING_NONE, 0);
+     }
++    /*
++     * Square (west face button / SDL X) used to be the controller save-state
++     * shortcut. It is now the stretch toggle, so move the old default over
++     * unless the preferences already name a stretch binding explicitly.
++     */
++    if (!saw_controller_toggle_stretch_binding) {
++        GBInputBinding& save_binding = g_controller_bindings[GB_INPUT_ACTION_SAVE_STATE][0];
++        if (save_binding.kind == GB_INPUT_BINDING_CONTROLLER_BUTTON &&
++            save_binding.code == SDL_CONTROLLER_BUTTON_X) {
++            g_controller_bindings[GB_INPUT_ACTION_TOGGLE_STRETCH][0] = save_binding;
++            save_binding = make_binding(GB_INPUT_BINDING_NONE, 0);
++        }
++    }
++    /*
++     * Triangle (SDL Y) used to be the controller load-state shortcut. It now
++     * cycles the colour palette, so migrate the old default unless the file
++     * already names an explicit palette binding.
++     */
++    if (!saw_controller_cycle_palette_binding) {
++        GBInputBinding& load_binding = g_controller_bindings[GB_INPUT_ACTION_LOAD_STATE][0];
++        if (load_binding.kind == GB_INPUT_BINDING_CONTROLLER_BUTTON &&
++            load_binding.code == SDL_CONTROLLER_BUTTON_Y) {
++            g_controller_bindings[GB_INPUT_ACTION_CYCLE_PALETTE][0] = load_binding;
++            load_binding = make_binding(GB_INPUT_BINDING_NONE, 0);
++        }
++    }
+     update_effective_joypad_state();
+ }
+ 
+@@ -1183,6 +1240,7 @@ static void save_runtime_preferences(void) {
+             g_audio_volume_percent.load(std::memory_order_relaxed));
+     fprintf(file, "audio.device_name=%s\n", g_audio_target_device_name.c_str());
+     fprintf(file, "savestate.slot=%d\n", g_savestate_slot);
++    fprintf(file, "palette.index=%d\n", g_palette_idx);
+ 
+     for (int action = 0; action < GB_INPUT_ACTION_COUNT; action++) {
+         for (int slot = 0; slot < 2; slot++) {
+@@ -1320,6 +1378,28 @@ static void update_runtime_action_state(GBContext* ctx) {
+                     }
+                     break;
+ 
++                case GB_INPUT_ACTION_TOGGLE_STRETCH:
++                    switch (g_render_scaling_mode) {
++                        case GB_RENDER_SCALING_ASPECT_FIT:
++                            g_render_scaling_mode = GB_RENDER_SCALING_STRETCH;
++                            break;
++                        case GB_RENDER_SCALING_STRETCH:
++                            g_render_scaling_mode = GB_RENDER_SCALING_PIXEL_PERFECT;
++                            break;
++                        default:
++                            g_render_scaling_mode = GB_RENDER_SCALING_ASPECT_FIT;
++                            break;
++                    }
++                    update_game_viewport();
++                    break;
++
++                case GB_INPUT_ACTION_CYCLE_PALETTE: {
++                    const int palette_count = (int)(sizeof(g_palettes) / sizeof(g_palettes[0]));
++                    g_palette_idx = (g_palette_idx + 1) % palette_count;
++                    save_runtime_preferences();
++                    break;
++                }
++
+                 case GB_INPUT_ACTION_FAST_FORWARD:
+                 case GB_INPUT_ACTION_RIGHT:
+                 case GB_INPUT_ACTION_LEFT:
+@@ -1882,7 +1962,7 @@ static void reset_runtime_display_defaults(void) {
+     g_vsync = false;
+     g_show_overlay = false;
+     g_max_speed_mode = false;
+-    g_render_scaling_mode = GB_RENDER_SCALING_PIXEL_PERFECT;
++    g_render_scaling_mode = GB_RENDER_SCALING_ASPECT_FIT;
+     g_render_filter_mode = GB_RENDER_FILTER_NEAREST;
+     update_render_filter();
+ 
+@@ -3330,6 +3410,9 @@ static bool handle_runtime_event(const SDL_Event* event, GBContext* ctx) {
+ 
+     switch (event->type) {
+         case SDL_APP_WILLENTERBACKGROUND:
++            if (ctx) {
++                gb_context_save_ram(ctx);
++            }
+             set_app_suspended(true);
+             break;
+ 
+@@ -3743,7 +3826,14 @@ static void sdl_get_persistent_path(char* buffer, size_t size, const char* rom_n
+         return;
+     }
+ 
+-#if defined(__ANDROID__)
++#if defined(__vita__)
++    /* ux0:data always exists and is writable; avoid SDL_GetPrefPath and
++       std::filesystem, which do not understand the ux0: device prefix. */
++    snprintf(buffer, size, "ux0:data/%s", filename.c_str());
++    return;
++#endif
++
++#if defined(__ANDROID__) || defined(__vita__)
+     const std::string resolved = resolve_writable_path(filename.c_str(), base_name.c_str());
+     snprintf(buffer, size, "%s", resolved.c_str());
+ #else
