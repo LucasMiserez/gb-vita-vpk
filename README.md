@@ -164,11 +164,15 @@ Vita-specific runtime changes (in `patches/vita-runtime.patch`):
   This removes the constant crackling caused by audio buffer underruns. If you
   still hear crackle in a heavy scene, raise *Audio Latency (ms)* in the settings
   menu (up to ~200 ms).
+- **CPU clock**: on Vita the app raises the ARM clock to the stock maximum of
+  **444 MHz** if the system is set lower (333 MHz); no overclock plugin is
+  required.
 - **Saves**: `ux0:data` is created automatically at startup, saves use plain
-  POSIX I/O on `ux0:` paths (no `std::filesystem` / `fsync` stalls), and battery
-  RAM is **debounced-autosaved ~1.5 s after an in-game save** so you never lose
-  progress by closing via the Home menu. Saves also happen on exit and on
-  `SDL_APP_WILLENTERBACKGROUND`.
+  POSIX I/O on `ux0:` paths (including replacing existing files, which Vita's
+  `sceIoRename` refuses to do), and battery RAM is **debounced-autosaved
+  ~0.5 s after an ERAM change** so you never lose progress by closing via the
+  Home menu. Saves also happen on exit and on `SDL_APP_WILLENTERBACKGROUND`.
+  Diagnostics are appended to `ux0:data/gbrecomp_vita.log`.
 - **Input**: **Select + Triangle** opens the settings menu (Vita has no clickable
   sticks or L/R shoulders to spare); Triangle alone cycles the palette and
   Square cycles the scaling mode.

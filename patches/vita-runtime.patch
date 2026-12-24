@@ -1,19 +1,20 @@
 diff --git a/runtime/src/platform_sdl.cpp b/runtime/src/platform_sdl.cpp
-index 9e4eeb7..7cb7693 100644
+index 9e4eeb7..b65a19a 100644
 --- a/runtime/src/platform_sdl.cpp
 +++ b/runtime/src/platform_sdl.cpp
-@@ -34,6 +34,10 @@
+@@ -34,6 +34,11 @@
  #include "backends/imgui_impl_sdl2.h"
  #include "backends/imgui_impl_sdlrenderer2.h"
  
 +#if defined(__vita__)
 +#include <psp2/io/stat.h>
++#include <psp2/power.h>
 +#endif
 +
  namespace fs = std::filesystem;
  
  /* ============================================================================
-@@ -114,7 +118,9 @@ typedef enum GBInputAction {
+@@ -114,7 +119,9 @@ typedef enum GBInputAction {
      GB_INPUT_ACTION_TOGGLE_MUTE = 15,
      GB_INPUT_ACTION_TOGGLE_MENU = 16,
      GB_INPUT_ACTION_TOGGLE_PORT_UI = 17,
@@ -24,7 +25,7 @@ index 9e4eeb7..7cb7693 100644
  } GBInputAction;
  typedef enum GBInputBindingKind {
      GB_INPUT_BINDING_NONE = 0,
-@@ -132,8 +138,9 @@ typedef struct GBInputBinding {
+@@ -132,8 +139,9 @@ typedef struct GBInputBinding {
      GBInputBindingKind kind;
      int16_t code;
  } GBInputBinding;
@@ -35,7 +36,7 @@ index 9e4eeb7..7cb7693 100644
  static SDL_GameControllerType g_controller_type = SDL_CONTROLLER_TYPE_UNKNOWN;
  static GBControllerLabelProfile g_controller_label_profile = GB_CONTROLLER_LABEL_GENERIC;
  static std::string g_controller_name;
-@@ -153,6 +160,13 @@ static constexpr int GB_FAST_FORWARD_SPEED_PERCENT = 250;
+@@ -153,6 +161,13 @@ static constexpr int GB_FAST_FORWARD_SPEED_PERCENT = 250;
  static constexpr int GB_MAX_SHORTCUT_SPEED_PERCENT = 500;
  static int g_savestate_slot = 0;
  static std::string g_savestate_status;
@@ -49,7 +50,7 @@ index 9e4eeb7..7cb7693 100644
  static const char* g_render_scaling_mode_names[] = {
      "Pixel Perfect",
      "Aspect Fit",
-@@ -310,7 +324,7 @@ static bool env_flag_enabled(const char* name) {
+@@ -310,7 +325,7 @@ static bool env_flag_enabled(const char* name) {
  }
  
  static bool platform_default_fullscreen(void) {
@@ -58,7 +59,7 @@ index 9e4eeb7..7cb7693 100644
      return true;
  #else
      return false;
-@@ -318,7 +332,7 @@ static bool platform_default_fullscreen(void) {
+@@ -318,7 +333,7 @@ static bool platform_default_fullscreen(void) {
  }
  
  static bool platform_uses_app_storage_for_relative_paths(void) {
@@ -67,7 +68,7 @@ index 9e4eeb7..7cb7693 100644
      return true;
  #else
      return false;
-@@ -328,6 +342,8 @@ static bool platform_uses_app_storage_for_relative_paths(void) {
+@@ -328,6 +343,8 @@ static bool platform_uses_app_storage_for_relative_paths(void) {
  static const char* overlay_menu_hint_text(void) {
  #if defined(__ANDROID__)
      return "Press Back, L3, or R3 for Menu";
@@ -76,7 +77,7 @@ index 9e4eeb7..7cb7693 100644
  #else
      return "Press ESC for Menu";
  #endif
-@@ -339,7 +355,7 @@ static float settings_ui_scale_for_size(const ImVec2& display_size) {
+@@ -339,7 +356,7 @@ static float settings_ui_scale_for_size(const ImVec2& display_size) {
          return 1.0f;
      }
  
@@ -85,7 +86,7 @@ index 9e4eeb7..7cb7693 100644
      float scale = min_dimension / 520.0f;
      if (scale < 1.0f) scale = 1.0f;
      if (scale > 1.65f) scale = 1.65f;
-@@ -355,6 +371,8 @@ static float settings_ui_scale_for_size(const ImVec2& display_size) {
+@@ -355,6 +372,8 @@ static float settings_ui_scale_for_size(const ImVec2& display_size) {
  static const char* controller_menu_hint_text(void) {
  #if defined(__ANDROID__)
      return "Guide, L3, or R3: Settings Menu";
@@ -94,7 +95,7 @@ index 9e4eeb7..7cb7693 100644
  #else
      return "Guide / Home: Settings Menu";
  #endif
-@@ -839,6 +857,8 @@ static const char* input_action_config_name(GBInputAction action) {
+@@ -839,6 +858,8 @@ static const char* input_action_config_name(GBInputAction action) {
          case GB_INPUT_ACTION_TOGGLE_MUTE: return "toggle_mute";
          case GB_INPUT_ACTION_TOGGLE_MENU: return "toggle_menu";
          case GB_INPUT_ACTION_TOGGLE_PORT_UI: return "toggle_port_ui";
@@ -103,7 +104,7 @@ index 9e4eeb7..7cb7693 100644
          case GB_INPUT_ACTION_COUNT:
          default:
              return "unknown";
-@@ -909,7 +929,11 @@ static bool binding_active_for_axis_value(const GBInputBinding& binding, Sint16
+@@ -909,7 +930,11 @@ static bool binding_active_for_axis_value(const GBInputBinding& binding, Sint16
  static void set_default_audio_preferences(void) {
      g_audio_output_enabled = true;
      g_audio_muted.store(false, std::memory_order_relaxed);
@@ -115,7 +116,7 @@ index 9e4eeb7..7cb7693 100644
      g_audio_volume_percent.store(100, std::memory_order_relaxed);
      g_audio_target_device_name.clear();
  }
-@@ -943,6 +967,8 @@ static void set_default_input_bindings(void) {
+@@ -943,6 +968,8 @@ static void set_default_input_bindings(void) {
      g_keyboard_bindings[GB_INPUT_ACTION_TOGGLE_MUTE][0] = make_binding(GB_INPUT_BINDING_KEY, SDL_SCANCODE_M);
      g_keyboard_bindings[GB_INPUT_ACTION_TOGGLE_MENU][0] = make_binding(GB_INPUT_BINDING_KEY, SDL_SCANCODE_F10);
      g_keyboard_bindings[GB_INPUT_ACTION_TOGGLE_PORT_UI][0] = make_binding(GB_INPUT_BINDING_KEY, SDL_SCANCODE_F2);
@@ -124,7 +125,7 @@ index 9e4eeb7..7cb7693 100644
  
      g_controller_bindings[GB_INPUT_ACTION_UP][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_BUTTON, SDL_CONTROLLER_BUTTON_DPAD_UP);
      g_controller_bindings[GB_INPUT_ACTION_UP][1] = make_binding(GB_INPUT_BINDING_CONTROLLER_AXIS_NEGATIVE, SDL_CONTROLLER_AXIS_LEFTY);
-@@ -960,15 +986,33 @@ static void set_default_input_bindings(void) {
+@@ -960,15 +987,60 @@ static void set_default_input_bindings(void) {
      g_controller_bindings[GB_INPUT_ACTION_START][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_BUTTON, SDL_CONTROLLER_BUTTON_START);
      g_controller_bindings[GB_INPUT_ACTION_FAST_FORWARD][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_AXIS_POSITIVE, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
      g_controller_bindings[GB_INPUT_ACTION_TOGGLE_MAX_SPEED][0] = make_binding(GB_INPUT_BINDING_CONTROLLER_AXIS_POSITIVE, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
@@ -143,13 +144,40 @@ index 9e4eeb7..7cb7693 100644
  }
  
 +#if defined(__vita__)
++static void vita_log(const char* fmt, ...) {
++    sceIoMkdir("ux0:data", 0777);
++    FILE* f = fopen("ux0:data/gbrecomp_vita.log", "a");
++    if (!f) return;
++    va_list args;
++    va_start(args, fmt);
++    vfprintf(f, fmt, args);
++    va_end(args);
++    fputc('\n', f);
++    fclose(f);
++}
++
 +static void vita_ensure_data_dir(void) {
 +    static bool ensured = false;
 +    if (ensured) return;
 +    ensured = true;
 +    int result = sceIoMkdir("ux0:data", 0777);
-+    if (result < 0 && result != 0x8001000E && result != -1) {
-+        fprintf(stderr, "[Vita] sceIoMkdir('ux0:data') failed: 0x%08x\n", (unsigned)result);
++    const uint32_t code = (uint32_t)result;
++    if (result < 0 && code != 0x8001000E && code != 0x8001000C && result != -1) {
++        fprintf(stderr, "[Vita] sceIoMkdir('ux0:data') failed: 0x%08x\n", code);
++        vita_log("sceIoMkdir('ux0:data') failed: 0x%08x", code);
++    } else {
++        vita_log("init: ux0:data ready (mkdir 0x%08x)", code);
++    }
++}
++
++static void vita_boost_clock(void) {
++    const int current = scePowerGetArmClockFrequency();
++    if (current > 0 && current < 444) {
++        const int arm = scePowerSetArmClockFrequency(444);
++        const int bus = scePowerSetBusClockFrequency(222);
++        const int gpu = scePowerSetGpuClockFrequency(222);
++        vita_log("clock boost %d -> 444 MHz (arm=0x%08x bus=0x%08x gpu=0x%08x)",
++                 current, (unsigned)arm, (unsigned)bus, (unsigned)gpu);
 +    }
 +}
 +#endif
@@ -162,7 +190,7 @@ index 9e4eeb7..7cb7693 100644
      const std::string pref_dir = make_pref_storage_dir("runtime");
      if (!pref_dir.empty()) {
          fs::path resolved = fs::path(pref_dir) / "runtime_prefs.ini";
-@@ -985,6 +1029,8 @@ static void load_runtime_preferences(void) {
+@@ -985,6 +1057,8 @@ static void load_runtime_preferences(void) {
      g_savestate_status.clear();
      g_max_speed_mode = false;
      bool saw_controller_port_ui_binding = false;
@@ -171,7 +199,7 @@ index 9e4eeb7..7cb7693 100644
  
      const std::string path = runtime_preferences_path();
      if (!path.empty()) {
-@@ -1043,6 +1089,13 @@ static void load_runtime_preferences(void) {
+@@ -1043,6 +1117,13 @@ static void load_runtime_preferences(void) {
                      }
                      continue;
                  }
@@ -185,7 +213,7 @@ index 9e4eeb7..7cb7693 100644
  
                  bool is_keyboard = strncmp(key, "keyboard.", 9) == 0;
                  bool is_controller = strncmp(key, "controller.", 11) == 0;
-@@ -1109,6 +1162,12 @@ static void load_runtime_preferences(void) {
+@@ -1109,6 +1190,12 @@ static void load_runtime_preferences(void) {
                      if (action == GB_INPUT_ACTION_TOGGLE_PORT_UI) {
                          saw_controller_port_ui_binding = true;
                      }
@@ -198,7 +226,7 @@ index 9e4eeb7..7cb7693 100644
                  }
              }
              fclose(file);
-@@ -1131,6 +1190,43 @@ static void load_runtime_preferences(void) {
+@@ -1131,6 +1218,43 @@ static void load_runtime_preferences(void) {
          g_controller_bindings[GB_INPUT_ACTION_TOGGLE_MENU][1] =
              make_binding(GB_INPUT_BINDING_NONE, 0);
      }
@@ -242,7 +270,7 @@ index 9e4eeb7..7cb7693 100644
      update_effective_joypad_state();
  }
  
-@@ -1183,6 +1279,7 @@ static void save_runtime_preferences(void) {
+@@ -1183,6 +1307,7 @@ static void save_runtime_preferences(void) {
              g_audio_volume_percent.load(std::memory_order_relaxed));
      fprintf(file, "audio.device_name=%s\n", g_audio_target_device_name.c_str());
      fprintf(file, "savestate.slot=%d\n", g_savestate_slot);
@@ -250,7 +278,7 @@ index 9e4eeb7..7cb7693 100644
  
      for (int action = 0; action < GB_INPUT_ACTION_COUNT; action++) {
          for (int slot = 0; slot < 2; slot++) {
-@@ -1265,6 +1362,19 @@ static bool input_action_is_pressed(GBInputAction action) {
+@@ -1265,6 +1390,19 @@ static bool input_action_is_pressed(GBInputAction action) {
  static void update_runtime_action_state(GBContext* ctx) {
      const int previous_effective_speed = effective_speed_percent();
  
@@ -270,7 +298,7 @@ index 9e4eeb7..7cb7693 100644
      for (int action = 0; action < GB_INPUT_ACTION_COUNT; action++) {
          if (!input_action_is_runtime((GBInputAction)action)) {
              continue;
-@@ -1320,6 +1430,30 @@ static void update_runtime_action_state(GBContext* ctx) {
+@@ -1320,6 +1458,30 @@ static void update_runtime_action_state(GBContext* ctx) {
                      }
                      break;
  
@@ -301,7 +329,7 @@ index 9e4eeb7..7cb7693 100644
                  case GB_INPUT_ACTION_FAST_FORWARD:
                  case GB_INPUT_ACTION_RIGHT:
                  case GB_INPUT_ACTION_LEFT:
-@@ -1882,7 +2016,7 @@ static void reset_runtime_display_defaults(void) {
+@@ -1882,7 +2044,7 @@ static void reset_runtime_display_defaults(void) {
      g_vsync = false;
      g_show_overlay = false;
      g_max_speed_mode = false;
@@ -310,7 +338,7 @@ index 9e4eeb7..7cb7693 100644
      g_render_filter_mode = GB_RENDER_FILTER_NEAREST;
      update_render_filter();
  
-@@ -2809,6 +2943,9 @@ static bool open_audio_output_device(const char* device_name, bool preserve_stat
+@@ -2809,6 +2971,9 @@ static bool open_audio_output_device(const char* device_name, bool preserve_stat
      want.format = AUDIO_S16LSB;
      want.channels = 2;
      want.samples = 2048;
@@ -320,27 +348,34 @@ index 9e4eeb7..7cb7693 100644
      want.callback = sdl_audio_callback;
      want.userdata = NULL;
  
-@@ -3151,6 +3288,9 @@ bool gb_platform_init(int scale) {
+@@ -3151,6 +3316,11 @@ bool gb_platform_init(int scale) {
      g_last_guest_framebuffer_valid = false;
      g_present_count = 0;
      g_last_timing = {};
 +#if defined(__vita__)
 +    vita_ensure_data_dir();
++    vita_log("=== launch ===");
++    vita_boost_clock();
 +#endif
  
      if (g_benchmark_mode) {
          if (!SDL_getenv("SDL_VIDEODRIVER")) {
-@@ -3330,6 +3470,9 @@ static bool handle_runtime_event(const SDL_Event* event, GBContext* ctx) {
+@@ -3330,6 +3500,14 @@ static bool handle_runtime_event(const SDL_Event* event, GBContext* ctx) {
  
      switch (event->type) {
          case SDL_APP_WILLENTERBACKGROUND:
 +            if (ctx) {
++#if defined(__vita__)
++                const bool ok = gb_context_save_ram(ctx);
++                vita_log("background save: %s", ok ? "OK" : "FAILED");
++#else
 +                gb_context_save_ram(ctx);
++#endif
 +            }
              set_app_suspended(true);
              break;
  
-@@ -3517,6 +3660,42 @@ static bool handle_runtime_event(const SDL_Event* event, GBContext* ctx) {
+@@ -3517,6 +3695,52 @@ static bool handle_runtime_event(const SDL_Event* event, GBContext* ctx) {
      return true;
  }
  
@@ -350,7 +385,7 @@ index 9e4eeb7..7cb7693 100644
 +        return;
 +    }
 +    static uint32_t frame_counter = 0;
-+    if (++frame_counter % 20 != 0) {
++    if (++frame_counter % 10 != 0) {
 +        return;
 +    }
 +
@@ -364,15 +399,25 @@ index 9e4eeb7..7cb7693 100644
 +        return;
 +    }
 +
-+    if (memcmp(ctx->eram, g_vita_saved_eram.data(), ctx->eram_size) != 0) {
-+        g_vita_pending_eram.assign(ctx->eram, ctx->eram + ctx->eram_size);
-+        g_vita_eram_change_ms = now;
-+        g_vita_eram_dirty = true;
++    if (!g_vita_eram_dirty) {
++        if (memcmp(ctx->eram, g_vita_saved_eram.data(), ctx->eram_size) != 0) {
++            g_vita_pending_eram.assign(ctx->eram, ctx->eram + ctx->eram_size);
++            g_vita_eram_change_ms = now;
++            g_vita_eram_dirty = true;
++        }
 +        return;
 +    }
 +
-+    if (g_vita_eram_dirty && now - g_vita_eram_change_ms >= 1500) {
-+        if (gb_context_save_ram(ctx)) {
++    if (memcmp(ctx->eram, g_vita_pending_eram.data(), ctx->eram_size) != 0) {
++        g_vita_pending_eram.assign(ctx->eram, ctx->eram + ctx->eram_size);
++        g_vita_eram_change_ms = now;
++        return;
++    }
++
++    if (now - g_vita_eram_change_ms >= 500) {
++        const bool ok = gb_context_save_ram(ctx);
++        vita_log("autosave: %s (%zu bytes)", ok ? "OK" : "FAILED", ctx->eram_size);
++        if (ok) {
 +            g_vita_saved_eram = g_vita_pending_eram;
 +            g_vita_eram_dirty = false;
 +        }
@@ -383,7 +428,7 @@ index 9e4eeb7..7cb7693 100644
  bool gb_platform_poll_events(GBContext* ctx) {
      SDL_Event event;
  
-@@ -3584,6 +3763,9 @@ bool gb_platform_poll_events(GBContext* ctx) {
+@@ -3584,6 +3808,9 @@ bool gb_platform_poll_events(GBContext* ctx) {
  
      update_effective_joypad_state();
      record_manual_input_state(current_cycles);
@@ -393,7 +438,7 @@ index 9e4eeb7..7cb7693 100644
  
      return true;
  }
-@@ -3668,6 +3850,9 @@ void gb_platform_vsync(uint32_t frame_cycles) {
+@@ -3668,6 +3895,9 @@ void gb_platform_vsync(uint32_t frame_cycles) {
  
      uint32_t audio_fill = audio_ring_fill_samples();
      bool audio_starved = audio_output_should_run() && g_audio_started && audio_fill < g_audio_low_watermark;
@@ -403,7 +448,7 @@ index 9e4eeb7..7cb7693 100644
  
      if (!audio_starved && now < target_frame_time) {
          for (;;) {
-@@ -3743,7 +3928,15 @@ static void sdl_get_persistent_path(char* buffer, size_t size, const char* rom_n
+@@ -3743,7 +3973,15 @@ static void sdl_get_persistent_path(char* buffer, size_t size, const char* rom_n
          return;
      }
  
@@ -420,7 +465,7 @@ index 9e4eeb7..7cb7693 100644
      const std::string resolved = resolve_writable_path(filename.c_str(), base_name.c_str());
      snprintf(buffer, size, "%s", resolved.c_str());
  #else
-@@ -3764,6 +3957,13 @@ bool gb_platform_set_persistence_dir(const char* path) {
+@@ -3764,6 +4002,13 @@ bool gb_platform_set_persistence_dir(const char* path) {
          g_persistence_dir.clear();
          return true;
      }
@@ -434,7 +479,7 @@ index 9e4eeb7..7cb7693 100644
      std::error_code error;
      const fs::path resolved = fs::absolute(fs::path(path), error).lexically_normal();
      if (error || !fs::is_directory(resolved, error) || error) {
-@@ -3831,8 +4031,13 @@ static bool savestate_slot_exists(const GBContext* ctx, int slot, std::string* o
+@@ -3831,8 +4076,13 @@ static bool savestate_slot_exists(const GBContext* ctx, int slot, std::string* o
          *out_path = filename;
      }
  
@@ -448,7 +493,7 @@ index 9e4eeb7..7cb7693 100644
  }
  
  static bool save_savestate_slot(GBContext* ctx, int slot) {
-@@ -3875,6 +4080,11 @@ static bool delete_savestate_slot(GBContext* ctx, int slot) {
+@@ -3875,6 +4125,11 @@ static bool delete_savestate_slot(GBContext* ctx, int slot) {
  
      char filename[512];
      sdl_get_savestate_path(filename, sizeof(filename), ctx, slot);
@@ -460,7 +505,7 @@ index 9e4eeb7..7cb7693 100644
      std::error_code ec;
      const bool removed = fs::remove(fs::path(filename), ec);
      if (!removed && !ec) {
-@@ -3883,6 +4093,7 @@ static bool delete_savestate_slot(GBContext* ctx, int slot) {
+@@ -3883,6 +4138,7 @@ static bool delete_savestate_slot(GBContext* ctx, int slot) {
      }
      set_savestate_status("Delete", slot, removed && !ec, filename);
      return removed && !ec;
@@ -468,7 +513,7 @@ index 9e4eeb7..7cb7693 100644
  }
  
  static const char* persistence_kind_name(GBPersistenceTestTarget target) {
-@@ -3921,7 +4132,9 @@ static bool sync_persistence_file(FILE* file) {
+@@ -3921,7 +4177,9 @@ static bool sync_persistence_file(FILE* file) {
  static bool replace_persistence_file(
      const fs::path& staged,
      const fs::path& destination) {
@@ -479,7 +524,7 @@ index 9e4eeb7..7cb7693 100644
      return MoveFileExA(
                 staged.string().c_str(),
                 destination.string().c_str(),
-@@ -3947,6 +4160,62 @@ static bool replace_persistence_file(
+@@ -3947,6 +4205,73 @@ static bool replace_persistence_file(
  #endif
  }
  
@@ -504,6 +549,7 @@ index 9e4eeb7..7cb7693 100644
 +    if (!file) {
 +        fprintf(stderr, "[GBRT] %s could not stage '%s': %s\n",
 +                kind, staged.c_str(), strerror(errno));
++        vita_log("save stage fail '%s': errno=%d (%s)", staged.c_str(), errno, strerror(errno));
 +        return false;
 +    }
 +
@@ -531,18 +577,28 @@ index 9e4eeb7..7cb7693 100644
 +
 +    if (rename(staged.c_str(), destination.c_str()) != 0) {
 +        const int replace_error = errno;
++        /* Vita's sceIoRename refuses to replace an existing file. */
++        if (remove(destination.c_str()) == 0 &&
++            rename(staged.c_str(), destination.c_str()) == 0) {
++            vita_log("save OK (replaced) '%s' (%zu bytes)", destination.c_str(), size);
++            return true;
++        }
++        const int final_error = errno;
 +        remove(staged.c_str());
 +        fprintf(stderr, "[GBRT] %s could not replace '%s': %s\n",
-+                kind, destination.c_str(), strerror(replace_error));
++                kind, destination.c_str(), strerror(final_error));
++        vita_log("save replace fail '%s': errno=%d/%d (%s)",
++                 destination.c_str(), replace_error, final_error, strerror(final_error));
 +        return false;
 +    }
++    vita_log("save OK '%s' (%zu bytes)", destination.c_str(), size);
 +    return true;
 +}
 +#else
  static bool write_persistence_transaction(
      const char* filename,
      const void* data,
-@@ -4033,6 +4302,7 @@ static bool write_persistence_transaction(
+@@ -4033,12 +4358,16 @@ static bool write_persistence_transaction(
      }
      return true;
  }
@@ -550,3 +606,12 @@ index 9e4eeb7..7cb7693 100644
  
  static bool sdl_load_battery_ram(GBContext* ctx, const char* rom_name, void* data, size_t size) {
      char filename[512];
+     sdl_get_save_path(filename, sizeof(filename), rom_name);
+     
+     FILE* f = fopen(filename, "rb");
++#if defined(__vita__)
++    vita_log("load '%s': %s (expected %zu bytes)", filename, f ? "found" : "missing", size);
++#endif
+     if (!f) return false;
+ 
+     std::vector<uint8_t> loaded(size);
