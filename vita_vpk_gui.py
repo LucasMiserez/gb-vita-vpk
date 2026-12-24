@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QProcess, Qt
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+    QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget,
 )
 
@@ -88,6 +88,11 @@ class MainWindow(QWidget):
         self.startup = startup
         self.outdir = outdir
 
+        self.opt_level = QComboBox()
+        self.opt_level.addItems(["3 (fastest)", "2", "1 (small build)", "0"])
+        self.opt_level.setCurrentIndex(0)
+        self.ipo = QCheckBox("Enable LTO / IPO (slower build)")
+
         rom.edit.textChanged.connect(self._rom_changed)
         title.textEdited.connect(self._title_edited)
         vpk.textEdited.connect(self._vpk_edited)
@@ -108,6 +113,8 @@ class MainWindow(QWidget):
         form.addRow("Background", bg)
         form.addRow("Startup", startup)
         form.addRow("Output dir", outdir)
+        form.addRow("Generated code opt", self.opt_level)
+        form.addRow("", self.ipo)
         form.addRow("VitaSDK", self.vitasdk)
         form.addRow("cmake", self.cmake)
         form.addRow("ninja", self.ninja)
@@ -157,6 +164,10 @@ class MainWindow(QWidget):
             value = widget.text()
             if value:
                 cmd += [flag, value]
+
+        cmd += ["--opt-level", self.opt_level.currentText().split(" ")[0]]
+        if self.ipo.isChecked():
+            cmd.append("--ipo")
 
         self.log.clear()
         self.append("$ " + " ".join(cmd))

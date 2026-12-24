@@ -97,6 +97,8 @@ Useful flags:
 | `--icon/--bg/--startup` | optional artwork sources |
 | `--out-dir` | where the `.vpk` is written (default `vita_out`) |
 | `--work-dir` | working directory (default: temp dir) |
+| `--opt-level` | optimization level for the recompiled ROM code (`3` default; `2` nearly as fast; `1` faster build) |
+| `--ipo` | enable LTO/IPO (slower build) |
 | `--no-build` | generate + patch only, don't compile |
 | `--keep` | keep the working directory |
 | `--vitasdk`, `--cmake`, `--ninja`, `--gbrecomp`, `--runtime-dir` | override tool paths |
@@ -146,13 +148,44 @@ instruction …` lines during generation are normal and do not fail the build.
 
 ---
 
+## Performance, audio and saves on Vita
+
+The generated project is built with `-DCMAKE_BUILD_TYPE=Release`,
+`-DGBRECOMP_GENERATED_OPT_LEVEL=3` and `-mcpu=cortex-a9`; the stock `gb-recompiled`
+CMake otherwise compiles the recompiled game code at `-O1` even in a Release
+build. On Pokémon Yellow this change alone made the headless core **~1.75× faster**
+(1800 frames: 2.51 s → 1.42 s on the development host), which is what makes
+full-speed play possible on a stock 1000 without overclocking.
+
+Vita-specific runtime changes (in `patches/vita-runtime.patch`):
+
+- **Audio**: 4096-sample SDL output buffer and 140 ms default audio latency, and
+  the desktop "skip frame pacing when audio is starved" hack is disabled on Vita.
+  This removes the constant crackling caused by audio buffer underruns. If you
+  still hear crackle in a heavy scene, raise *Audio Latency (ms)* in the settings
+  menu (up to ~200 ms).
+- **Saves**: `ux0:data` is created automatically at startup, saves use plain
+  POSIX I/O on `ux0:` paths (no `std::filesystem` / `fsync` stalls), and battery
+  RAM is **debounced-autosaved ~1.5 s after an in-game save** so you never lose
+  progress by closing via the Home menu. Saves also happen on exit and on
+  `SDL_APP_WILLENTERBACKGROUND`.
+- **Input**: **Select + Triangle** opens the settings menu (Vita has no clickable
+  sticks or L/R shoulders to spare); Triangle alone cycles the palette and
+  Square cycles the scaling mode.
+
+---
+
 ## Troubleshooting
 
 - **Install error `0x8010113D`** – almost always a 32-bit PNG. Re-save the
   LiveArea images as 8-bit indexed PNGs (the tool already does this).
 - **`SDL2 not found`** – `vdpm install sdl2` in your VitaSDK.
-- **No save file** – make sure you're on the patched runtime; saves go to
-  `ux0:data/`.
+- **No `.sav` in `ux0:data/`** – make sure you installed a build made with this
+  patched runtime; older builds never created `ux0:data`. Existing bad saves from
+  old builds should be deleted so the game starts fresh.
+- **Still choppy** – try `--opt-level 2`, or `--ipo` for a small extra gain; some
+  games fall back to the interpreter for uncovered code (check the menu's Debug
+  tab for interpreter fallback hotspots).
 
 ---
 

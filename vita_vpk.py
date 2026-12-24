@@ -228,6 +228,10 @@ def main(argv=None) -> int:
     ap.add_argument("--cmake")
     ap.add_argument("--ninja")
     ap.add_argument("--build-type", default="Release")
+    ap.add_argument("--opt-level", default="3", choices=["0", "1", "2", "3"],
+                    help="optimization level for generated ROM sources (default: 3)")
+    ap.add_argument("--ipo", action="store_true",
+                    help="enable LTO/IPO (slower build, slightly smaller/faster binary)")
     ap.add_argument("--no-build", action="store_true", help="generate and patch only")
     ap.add_argument("--keep", action="store_true", help="keep the working directory")
     args = ap.parse_args(argv)
@@ -304,7 +308,11 @@ def main(argv=None) -> int:
     run([cmake, "-G", "Ninja", "-S", project_dir, "-B", build_dir,
          f"-DCMAKE_TOOLCHAIN_FILE={vitasdk / 'share/vita.toolchain.cmake'}",
          f"-DCMAKE_MAKE_PROGRAM={ninja}",
-         f"-DCMAKE_BUILD_TYPE={args.build_type}"], env=env)
+         f"-DCMAKE_BUILD_TYPE={args.build_type}",
+         f"-DGBRECOMP_GENERATED_OPT_LEVEL={args.opt_level}",
+         f"-DGBRECOMP_ENABLE_IPO={'ON' if args.ipo else 'OFF'}",
+         "-DCMAKE_C_FLAGS=-mcpu=cortex-a9",
+         "-DCMAKE_CXX_FLAGS=-mcpu=cortex-a9"], env=env)
     run([ninja, "-C", build_dir], env=env)
 
     built_vpk = build_dir / "port.vpk"
